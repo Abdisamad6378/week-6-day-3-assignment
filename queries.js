@@ -65,6 +65,41 @@ async function main() {
   recentPosts.forEach(post => {
     console.log(`- "${post.title}" by ${post.author.name} (${post.createdAt.toISOString().slice(0, 10)})`);
   });
+
+  // 2b: Affordable in-stock products (under KES 1000)
+  const affordableProducts = await prisma.product.findMany({
+    where: {
+      price: { lt: 1000 },
+      stock: { gt: 0 },
+    },
+    select: { name: true, price: true, stock: true },
+  });
+
+  console.log('\n=== 2b: Affordable in-stock products (under KES 1000) ===');
+  affordableProducts.forEach(product => {
+    console.log(`- ${product.name} - KES ${product.price} (${product.stock} in stock)`);
+  });
+
+  // 2c: Orders between KES 5,000 and KES 50,000 with customer and items
+  const midOrders = await prisma.order.findMany({
+    where: {
+      totalAmount: { gte: 5000, lte: 50000 },
+    },
+    include: {
+      customer: { select: { name: true } },
+      items: {
+        include: { product: { select: { name: true } } },
+      },
+    },
+  });
+
+  console.log('\n=== 2c: Orders between KES 5,000 and KES 50,000 ===');
+  midOrders.forEach(order => {
+    console.log(`Order #${order.id} - KES ${Number(order.totalAmount).toLocaleString()} (${order.status}) by ${order.customer.name}`);
+    order.items.forEach(item => {
+      console.log(`  - ${item.product.name} x${item.quantity} @ KES ${Number(item.price).toLocaleString()}`);
+    });
+  });
 }
 
 main()
