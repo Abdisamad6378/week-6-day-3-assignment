@@ -48,6 +48,23 @@ async function main() {
 
   console.log('\n=== 1c: Users who never published ===');
   neverPublished.forEach(user => console.log(`- ${user.name}`));
+
+  // 2a: Posts created in the last 7 days (anchored to May 4, 2026 as per the assignment)
+  const referenceDate = new Date('2026-05-04');
+  const sevenDaysAgo = new Date(referenceDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const recentPosts = await prisma.post.findMany({
+    where: { createdAt: { gte: sevenDaysAgo, lte: referenceDate } },
+    select: {
+      title: true,
+      createdAt: true,
+      author: { select: { name: true } },
+    },
+  });
+
+  console.log('\n=== 2a: Posts from last 7 days ===');
+  recentPosts.forEach(post => {
+    console.log(`- "${post.title}" by ${post.author.name} (${post.createdAt.toISOString().slice(0, 10)})`);
+  });
 }
 
 main()
