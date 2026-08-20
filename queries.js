@@ -25,7 +25,29 @@ async function main() {
     post.comments.forEach(c => console.log(`  - ${c.user.name}: ${c.text}`));
   });
 
-  // Write queries 1b and 1c below...
+  // 1b: Top 5 most-commented posts
+  const topPosts = await prisma.post.findMany({
+    take: 5,
+    orderBy: [{ comments: { _count: 'desc' } }, { id: 'asc' }],
+    include: {
+      author: { select: { name: true } },
+      _count: { select: { comments: true } },
+    },
+  });
+
+  console.log('\n=== 1b: Top 5 most-commented posts ===');
+  topPosts.forEach((post, i) => {
+    console.log(`${i + 1}. "${post.title}" by ${post.author.name} - ${post._count.comments} comments`);
+  });
+
+  // 1c: Users who never published
+  const neverPublished = await prisma.user.findMany({
+    where: { posts: { none: { published: true } } },
+    select: { name: true },
+  });
+
+  console.log('\n=== 1c: Users who never published ===');
+  neverPublished.forEach(user => console.log(`- ${user.name}`));
 }
 
 main()
