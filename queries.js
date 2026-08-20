@@ -168,6 +168,9 @@ async function main() {
     result.items.forEach(item => {
       console.log(`  - ${item.product.name} x${item.quantity} @ KES ${Number(item.price).toLocaleString()}`);
     });
+
+    const updatedPhone = await prisma.product.findUnique({ where: { id: phone.id } });
+    console.log(`Samsung Galaxy A14 stock: ${updatedPhone.stock}`);
   }
 
   await createOrder();
