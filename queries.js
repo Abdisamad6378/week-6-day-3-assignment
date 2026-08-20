@@ -100,6 +100,77 @@ async function main() {
       console.log(`  - ${item.product.name} x${item.quantity} @ KES ${Number(item.price).toLocaleString()}`);
     });
   });
+
+  // Task 3: Atomic order creation
+  async function createOrder() {
+    const njoroge = await prisma.user.findUnique({ where: { email: 'njoroge@example.com' } });
+    const phone = await prisma.product.findFirst({ where: { name: 'Samsung Galaxy A14' } });
+    const maizeFlour = await prisma.product.findFirst({ where: { name: 'Jogoo Maize Flour 2kg' } });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.create({
+        data: {
+          totalAmount: 0,
+          status: 'pending',
+          customerId: njoroge.id,
+        },
+      });
+
+      const itemsToOrder = [
+        { productId: phone.id, quantity: 1 },
+        { productId: maizeFlour.id, quantity: 3 },
+      ];
+
+      let totalAmount = 0;
+
+      for (const item of itemsToOrder) {
+        const product = await tx.product.findUnique({
+          where: { id: item.productId },
+        });
+
+        if (!product || product.stock < item.quantity) {
+          throw new Error(`Insufficient stock for ${product?.name || 'unknown product'}`);
+        }
+
+        await tx.orderItem.create({
+          data: {
+            orderId: order.id,
+            productId: item.productId,
+            quantity: item.quantity,
+            price: product.price,
+          },
+        });
+
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { decrement: item.quantity } },
+        });
+
+        totalAmount += Number(product.price) * item.quantity;
+      }
+
+      const updatedOrder = await tx.order.update({
+        where: { id: order.id },
+        data: { totalAmount },
+        include: {
+          customer: { select: { name: true } },
+          items: {
+            include: { product: { select: { name: true } } },
+          },
+        },
+      });
+
+      return updatedOrder;
+    });
+
+    console.log('\n=== Task 3: Order created via transaction ===');
+    console.log(`Order #${result.id} for ${result.customer.name} - KES ${Number(result.totalAmount).toLocaleString()}`);
+    result.items.forEach(item => {
+      console.log(`  - ${item.product.name} x${item.quantity} @ KES ${Number(item.price).toLocaleString()}`);
+    });
+  }
+
+  await createOrder();
 }
 
 main()
